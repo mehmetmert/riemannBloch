@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Riemann–Bloch Küresi</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@600&display=swap">
+<style>
+/* Düzen: solda küre ve düzlem, sağda kontroller ve okumalar; telefonda tek sütun.
+   Renkler: kübit durumu = camgöbeği, zeta sıfırları = turuncu, kritik doğru = mor. */
+:root {
+  --bg: #f2f5f8;
+  --surface: #ffffff;
+  --ink: #13202c;
+  --muted: #566676;
+  --line: #d3dbe2;
+  --q: #0b7a85;
+  --zeta: #c25e00;
+  --crit: #6445d6;
+  --sph1: #ffffff;
+  --sph2: #e4ebf1;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-display: 'IBM Plex Serif', Georgia, serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1319;
+    --surface: #151e27;
+    --ink: #e5edf4;
+    --muted: #92a2b0;
+    --line: #29343f;
+    --q: #3fcdd8;
+    --zeta: #ffb04a;
+    --crit: #aa96ff;
+    --sph1: #1c2833;
+    --sph2: #111a22;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1319;
+  --surface: #151e27;
+  --ink: #e5edf4;
+  --muted: #92a2b0;
+  --line: #29343f;
+  --q: #3fcdd8;
+  --zeta: #ffb04a;
+  --crit: #aa96ff;
+  --sph1: #1c2833;
+  --sph2: #111a22;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
+.wrap { max-width: 1080px; margin: 0 auto; padding: 24px 16px 48px; }
+header { margin-bottom: 20px; }
+h1 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: clamp(1.7rem, 5vw, 2.4rem);
+  line-height: 1.15;
+  margin: 0 0 8px;
+  text-wrap: balance;
+}
+.lede { color: var(--muted); max-width: 62ch; margin: 0; }
+h2 {
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin: 0 0 10px;
+  font-weight: 600;
+}
+.grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: 1fr;
+  grid-template-areas: "sphere" "controls" "plane" "readout" "spacing" "notes";
+}
+@media (min-width: 900px) {
+  .grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    grid-template-areas: "sphere controls" "plane readout" "spacing spacing" "notes notes";
+    align-items: start;
+  }
+}
+.card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 14px;
+  min-width: 0;
+}
+.sphere { grid-area: sphere; }
+.controls { grid-area: controls; }
+.plane { grid-area: plane; }
+.readout { grid-area: readout; }
+.spacing { grid-area: spacing; }
+#hist { aspect-ratio: 16 / 9; }
+.notes { grid-area: notes; }
+canvas { display: block; width: 100%; aspect-ratio: 1 / 1; border-radius: 6px; }
+#sphere { touch-action: pan-y; cursor: grab; }
+#sphere:active { cursor: grabbing; }
+.hint { color: var(--muted); font-size: 0.85rem; margin: 8px 0 0; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 10px 0 0; font-size: 0.85rem; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.sw.q { background: var(--q); }
+.sw.z { background: var(--zeta); }
+.sw.c { border: 2px solid var(--crit); }
+.sw.g { border: 2px dashed var(--muted); }
+.sw.h { background: var(--q); opacity: 0.55; border-radius: 2px; }
+.sw.gue { background: var(--crit); height: 3px; border-radius: 2px; }
+.sw.poi { background: none; border-top: 2px dashed var(--muted); height: 0; border-radius: 0; }
+.field { margin: 0 0 14px; }
+.field label, .field .lab {
+  display: flex; justify-content: space-between; gap: 8px;
+  font-size: 0.9rem; font-weight: 500; margin-bottom: 4px;
+}
+.field output { font-family: var(--font-mono); font-size: 0.85rem; color: var(--muted); }
+input[type=range] { width: 100%; accent-color: var(--q); height: 28px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button, .btn {
+  font: inherit; font-size: 0.9rem; font-weight: 500;
+  padding: 7px 12px; min-height: 36px;
+  border: 1px solid var(--line); border-radius: 8px;
+  background: var(--surface); color: var(--ink); cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--q); border-color: var(--q); color: #fff; }
+:root[data-theme="dark"] .seg button[aria-pressed="true"] { color: #06262a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .seg button[aria-pressed="true"] { color: #06262a; } }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--crit); outline-offset: 2px; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.checks { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.9rem; margin-top: 4px; }
+.checks label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.mono { font-family: var(--font-mono); font-size: 0.85rem; }
+.mat { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 6px 0 12px; }
+.mat div {
+  border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px;
+  font-family: var(--font-mono); font-size: 0.82rem; overflow-wrap: anywhere;
+}
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 0 0 12px; font-size: 0.9rem; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; font-family: var(--font-mono); font-size: 0.85rem; overflow-wrap: anywhere; }
+.bar { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; display: flex; margin: 4px 0 2px; }
+.bar i { display: block; height: 100%; }
+.bar .b0 { background: var(--q); }
+.bar .b1 { background: var(--crit); }
+.barlab { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+.notes ul { margin: 0 0 10px; padding-left: 20px; }
+.notes li { margin-bottom: 6px; max-width: 80ch; }
+.notes p { max-width: 80ch; margin: 0 0 10px; }
+.stat { border-collapse: collapse; width: 100%; font-size: 0.85rem; margin: 10px 0; }
+.stat th, .stat td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-weight: 400; }
+.stat thead th { color: var(--muted); font-family: var(--font-body); font-weight: 600; }
+.tablewrap { overflow-x: auto; }
+.tag { font-family: var(--font-mono); font-size: 0.78rem; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Riemann–Bloch Küresi</h1>
+    <p class="lede">Bir kübitin süperpozisyonu, Riemann küresi üzerinde bir noktadır. Bir kuantum kapısı bu küreyi Möbius dönüşümüyle çevirir. Aşağıda zeta fonksiyonunun sıfırlarının üzerinde durduğu kritik doğru da aynı küreye çiziliyor.</p>
+  </header>
+
+  <div class="grid">
+    <section class="card sphere" aria-label="Küre görünümü">
+      <h2>Küre</h2>
+      <canvas id="sphere" role="img" aria-label="Riemann küresi üzerinde kübit durumu ve zeta sıfırlarının kritik doğrusu"></canvas>
+      <p class="hint">Sürükleyerek döndür. Kuzey kutbu |0⟩, güney kutbu |1⟩ ve aynı zamanda ∞ noktasıdır.</p>
+      <div class="legend">
+        <span><i class="sw q"></i>kübit durumu</span>
+        <span><i class="sw z"></i>zeta sıfırları</span>
+        <span><i class="sw c"></i>kritik doğru</span>
+        <span><i class="sw g"></i>kapıdan önceki konum</span>
+      </div>
+    </section>
+
+    <section class="card controls" aria-label="Kontroller">
+      <h2>Kübit durumu</h2>
+      <div class="field">
+        <label for="theta">Kutup açısı θ <output id="o-theta"></output></label>
+        <input id="theta" type="range" min="0" max="180" step="1" value="70">
+      </div>
+      <div class="field">
+        <label for="phi">Faz φ <output id="o-phi"></output></label>
+        <input id="phi" type="range" min="0" max="360" step="1" value="40">
+      </div>
+
+      <h2>Kapı = Möbius dönüşümü</h2>
+      <div class="field">
+        <div class="lab">Dönme ekseni</div>
+        <div class="seg" id="axes" role="group" aria-label="Dönme ekseni">
+          <button type="button" data-axis="X" aria-pressed="false">X</button>
+          <button type="button" data-axis="Y" aria-pressed="false">Y</button>
+          <button type="button" data-axis="Z" aria-pressed="false">Z</button>
+          <button type="button" data-axis="H" aria-pressed="true">Hadamard ekseni</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="angle">Dönme açısı <output id="o-angle"></output></label>
+        <input id="angle" type="range" min="0" max="360" step="1" value="180">
+        <div class="row">
+          <button type="button" class="btn" id="play">Oynat</button>
+          <button type="button" class="btn" id="reset">Sıfırla</button>
+        </div>
+      </div>
+
+      <h2>Kritik doğru</h2>
+      <div class="field">
+        <label for="lambda">Ölçek λ <output id="o-lambda"></output></label>
+        <input id="lambda" type="range" min="4" max="40" step="1" value="12">
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="show-c" checked> Kritik doğruyu göster</label>
+        <label><input type="checkbox" id="show-z" checked> Zeta sıfırlarını göster</label>
+      </div>
+    </section>
+
+    <section class="card plane" aria-label="Karmaşık düzlem">
+      <h2>Karmaşık düzlem (w = s/λ)</h2>
+      <canvas id="plane" role="img" aria-label="Aynı nesnelerin karmaşık düzlemdeki görünümü"></canvas>
+      <p class="hint">Küredeki her nokta düzlemde bir sayıdır. Möbius dönüşümü çemberi çembere, doğruyu çembere ya da doğruya taşır.</p>
+    </section>
+
+    <section class="card readout" aria-label="Okumalar">
+      <h2>Kapı matrisi U</h2>
+      <div class="mat" id="mat"></div>
+      <dl class="kv">
+        <dt>Möbius</dt><dd id="mob"></dd>
+        <dt>z önce</dt><dd id="z0"></dd>
+        <dt>z sonra</dt><dd id="z1"></dd>
+        <dt>Bloch vektörü</dt><dd id="bv"></dd>
+        <dt>İlk sıfır</dt><dd id="fz"></dd>
+      </dl>
+      <h2>Ölçüm olasılıkları (kapıdan sonra)</h2>
+      <div class="bar" aria-hidden="true"><i class="b0" id="bar0"></i><i class="b1" id="bar1"></i></div>
+      <div class="barlab"><span id="p0"></span><span id="p1"></span></div>
+    </section>
+
+    <section class="card spacing" aria-label="Sıfır aralıkları">
+      <h2>Sıfır aralıkları · ilk 1000 sıfır</h2>
+      <canvas id="hist" role="img" aria-label="Zeta sıfırları arasındaki normalleştirilmiş aralıkların histogramı, GUE ve Poisson eğrileriyle birlikte"></canvas>
+      <div class="field" style="margin-top:10px">
+        <label for="bins">Sütun sayısı <output id="o-bins"></output></label>
+        <input id="bins" type="range" min="8" max="40" step="1" value="20">
+      </div>
+      <div class="legend">
+        <span><i class="sw h"></i>zeta sıfırları (999 aralık)</span>
+        <span><i class="sw gue" style="width:18px"></i>GUE (Wigner yaklaşımı)</span>
+        <span><i class="sw poi" style="width:18px"></i>Poisson (bağımsız noktalar)</span>
+      </div>
+      <div class="tablewrap">
+        <table class="stat">
+          <thead><tr><th></th><th>Bu veri</th><th>GUE</th><th>Poisson</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Varyans</th><td id="h-var"></td><td>0,178</td><td>1</td></tr>
+            <tr><th scope="row">s &lt; 0,5 oranı</th><td id="h-frac"></td><td>0,112</td><td>0,394</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="hint">Aralıklar s = N(t₍ₙ₊₁₎) − N(t₍ₙ₎) ile ölçeklendi, N(t) = (t/2π)·ln(t/2πe) + 7/8. Ortalama aralık 1 olur. Sıfırlar birbirini itiyor: çok küçük aralıklar Poisson'a göre çok daha az. Varyansın GUE'den biraz düşük çıkması bu yükseklikte (t ≤ 1419) beklenen bir sapma, çünkü yakınsama yavaş. Bu, Montgomery–Odlyzko yasasının küçük bir tekrarı, yeni bir sonuç değil.</p>
+    </section>
+
+    <section class="card notes" aria-label="Notlar">
+      <h2>Ne gösteriyor, ne göstermiyor</h2>
+      <p><span class="tag">bilinen</span></p>
+      <ul>
+        <li>Bir kübit a|0⟩ + b|1⟩ durumunda ise z = b/a karmaşık sayısı, Riemann küresinde tek bir noktadır. Bu eşleme matematiksel olarak Bloch küresiyle aynıdır.</li>
+        <li>Tek kübitlik her kuantum kapısı, küreyi bir Möbius dönüşümüyle çevirir: z → (U₁₁z + U₁₀) / (U₀₁z + U₀₀).</li>
+        <li>Möbius dönüşümleri çemberleri çemberlere taşır. Bu yüzden kritik doğru, hangi kapı uygulanırsa uygulansın bir çember olarak kalır.</li>
+      </ul>
+      <p><span class="tag">bu çizimin tercihi</span></p>
+      <ul>
+        <li>Kritik doğru s = ½ + it, düzlemde dikey bir doğrudur ve küre üzerinde ∞ noktasından geçen bir çembere dönüşür. Sıfırları kürenin üzerine sığdırmak için s sayısını λ'ya bölüyorum. λ'nın seçimi görselleştirme tercihidir.</li>
+        <li>Bu eşleme, zeta sıfırlarının bir kuantum durumu olduğunu söylemez. Fiziksel bir anlamı kanıtlanmış değildir.</li>
+      </ul>
+      <p><span class="tag">açık</span></p>
+      <ul>
+        <li>Riemann hipotezi hâlâ kanıtlanmadı. Sıfırlar ile kuantum fiziği arasındaki bilinen bağlar başka yerden gelir: Hilbert–Pólya fikri ve sıfır aralıklarının rastgele matris istatistiğine benzemesi.</li>
+        <li>Küredeki ilk 20 sıfır ve histogramdaki 1000 sıfır mpmath ile hesaplandı. İlk 20'nin hatası 10⁻⁶'nın altında.</li>
+      </ul>
+      <p><span class="tag">hızlı literatür taraması</span></p>
+      <ul>
+        <li>Majorana yıldız gösterimi, spini j olan bir durumu küre üzerinde 2j noktalı bir takımyıldızına eşler. Bu, Riemann küresiyle aynı yapıdır. Takımyıldızı sonludur, zeta sıfırları ise sonsuz sayıdadır; bu yüzden eşleme doğrudan uymaz.</li>
+        <li>Sıfır aralıklarının GUE ile uyumu (Montgomery–Odlyzko yasası) iyi kurulmuş bir sonuçtur. Odlyzko bunu çok daha yüksek sıfırlarda, milyarlarca sıfırla sınadı.</li>
+        <li>2025'te arXiv'e Majorana ve Rindler uzay-zamanı üzerinden zeta sıfırlarının "spektral gerçeklemesini" öneren bir ön baskı konmuş. Hakemli doğrulaması olmadığı için kanıt sayılmaz; ben içeriğini değerlendirmedim.</li>
+        <li>Sıfırları Riemann küresine Bloch ya da Majorana takımyıldızı gibi yerleştirmeyi tanımlayan bir çalışma bulamadım. Bu hızlı bir aramaydı, kapsamlı bir tarama değil. "Yok" diyemem.</li>
+      </ul>
+    </section>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var TAU = Math.PI * 2;
+  var ZEROS = [14.134725, 21.022040, 25.010858, 30.424876, 32.935062, 37.586178, 40.918719, 43.327073, 48.005151, 49.773832,
+               52.970321, 56.446248, 59.347044, 60.831779, 65.112544, 67.079811, 69.546402, 72.067158, 75.704691, 77.144840];
+  var AX = { X: [1, 0, 0], Y: [0, 1, 0], Z: [0, 0, 1], H: [Math.SQRT1_2, 0, Math.SQRT1_2] };
+  var S = { bins: 20, yaw: 0.7, pitch: 0.45, theta: 70, phi: 40, axis: 'H', angle: 180, lambda: 12, showC: true, showZ: true, playing: false };
+  var MONO = "'IBM Plex Mono', ui-monospace, monospace";
+
+  var $ = function (id) { return document.getElementById(id); };
+  var cs = $('sphere'), cp = $('plane');
+  var ch = $('hist');
+  var xs = cs.getContext('2d'), xp = cp.getContext('2d'), xh = ch.getContext('2d');
+  var rootStyle = getComputedStyle(document.documentElement);
+  function tok(n) { return rootStyle.getPropertyValue(n).trim(); }
+
+  /* ---------- karmaşık sayılar ---------- */
+  function cadd(a, b) { return [a[0] + b[0], a[1] + b[1]]; }
+  function cmul(a, b) { return [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]; }
+  function cdiv(a, b) {
+    var d = b[0] * b[0] + b[1] * b[1];
+    if (d < 1e-18) return null;
+    return [(a[0] * b[0] + a[1] * b[1]) / d, (a[1] * b[0] - a[0] * b[1]) / d];
+  }
+  function fmtC(c) {
+    if (!c) return '∞';
+    var s = c[1] < 0 ? '−' : '+';
+    return c[0].toFixed(2).replace('-', '−') + ' ' + s + ' ' + Math.abs(c[1]).toFixed(2) + 'i';
+  }
+
+  /* ---------- kapı ve Möbius ---------- */
+  function unitary() {
+    var n = AX[S.axis], a = S.angle * Math.PI / 180, c = Math.cos(a / 2), s = Math.sin(a / 2);
+    return { u00: [c, -s * n[2]], u01: [-s * n[1], -s * n[0]], u10: [s * n[1], -s * n[0]], u11: [c, s * n[2]] };
+  }
+  // z' = (u10 + u11 z) / (u00 + u01 z);  z = null  ->  ∞
+  function mobius(U, z) {
+    if (z === null) return cdiv(U.u11, U.u01);
+    return cdiv(cadd(U.u10, cmul(U.u11, z)), cadd(U.u00, cmul(U.u01, z)));
+  }
+  // kutup noktası güneydedir: z = 0 kuzey (|0⟩), z = ∞ güney (|1⟩)
+  function toSphere(z) {
+    if (z === null) return [0, 0, -1];
+    var r2 = z[0] * z[0] + z[1] * z[1], d = 1 + r2;
+    return [2 * z[0] / d, 2 * z[1] / d, (1 - r2) / d];
+  }
+  function critW(t) { return [0.5 / S.lambda, t / S.lambda]; }
+
+  var TAUS = (function () {
+    var out = [], n = 260, eps = 0.004;
+    for (var i = 0; i <= n; i++) out.push(-Math.PI / 2 + eps + (Math.PI - 2 * eps) * i / n);
+    return out;
+  })();
+
+  /* ---------- tuval yardımcıları ---------- */
+  function fit(cv, ctx) {
+    var r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+    var w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
+    if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+    ctx.setTransform(d, 0, 0, d, 0, 0);
+    return r.width;
+  }
+  function view(v) {
+    var cy = Math.cos(S.yaw), sy = Math.sin(S.yaw);
+    var x1 = v[0] * cy - v[1] * sy, y1 = v[0] * sy + v[1] * cy, z1 = v[2];
+    var cp_ = Math.cos(S.pitch), sp = Math.sin(S.pitch);
+    return [x1, y1 * sp + z1 * cp_, y1 * cp_ - z1 * sp]; // ekran x, ekran yukarı, derinlik (negatif = ön)
+  }
+
+  /* ---------- küre çizimi ---------- */
+  function drawSphere(st) {
+    var W = fit(cs, xs), R = W * 0.37, X = W / 2, Y = W / 2, ctx = xs;
+    ctx.clearRect(0, 0, W, W);
+    function P(v) { var p = view(v); return [X + p[0] * R, Y - p[1] * R, p[2]]; }
+    function poly(pts, color, lw, dash, backA) {
+      ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.lineCap = 'round';
+      var prev = P(pts[0]);
+      for (var i = 1; i < pts.length; i++) {
+        var cur = P(pts[i]);
+        ctx.globalAlpha = (prev[2] + cur[2]) / 2 <= 0 ? 1 : backA;
+        ctx.beginPath(); ctx.moveTo(prev[0], prev[1]); ctx.lineTo(cur[0], cur[1]); ctx.stroke();
+        prev = cur;
+      }
+      ctx.globalAlpha = 1; ctx.setLineDash([]);
+    }
+    function dot(v, r, fill, stroke, backA) {
+      var p = P(v);
+      ctx.globalAlpha = p[2] <= 0 ? 1 : backA;
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, TAU);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.5; ctx.stroke(); }
+      ctx.globalAlpha = 1;
+    }
+    function label(v, text, color) {
+      var p = P([v[0] * 1.2, v[1] * 1.2, v[2] * 1.2]);
+      ctx.globalAlpha = p[2] <= 0.15 ? 1 : 0.45;
+      ctx.fillStyle = color; ctx.font = '500 ' + Math.max(11, W * 0.03) + 'px ' + MONO;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, p[0], p[1]); ctx.globalAlpha = 1;
+    }
+
+    // küre gövdesi
+    var g = ctx.createRadialGradient(X - R * 0.3, Y - R * 0.35, R * 0.1, X, Y, R);
+    g.addColorStop(0, tok('--sph1')); g.addColorStop(1, tok('--sph2'));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(X, Y, R, 0, TAU); ctx.fill();
+    ctx.strokeStyle = tok('--line'); ctx.lineWidth = 1.5; ctx.stroke();
+
+    // enlem ve boylam çizgileri
+    var grid = tok('--line'), k, j, pts;
+    for (k = -60; k <= 60; k += 30) {
+      var la = k * Math.PI / 180; pts = [];
+      for (j = 0; j <= 72; j++) pts.push([Math.cos(la) * Math.cos(j * TAU / 72), Math.cos(la) * Math.sin(j * TAU / 72), Math.sin(la)]);
+      poly(pts, grid, k === 0 ? 1.6 : 1, null, 0.25);
+    }
+    for (k = 0; k < 12; k++) {
+      var lo = k * TAU / 12; pts = [];
+      for (j = 0; j <= 48; j++) { var a = -Math.PI / 2 + j * Math.PI / 48; pts.push([Math.cos(a) * Math.cos(lo), Math.cos(a) * Math.sin(lo), Math.sin(a)]); }
+      poly(pts, grid, 1, null, 0.25);
+    }
+
+    // eksen etiketleri
+    var muted = tok('--muted');
+    label([0, 0, 1], '|0⟩ · w=0', muted); label([0, 0, -1], '|1⟩ · ∞', muted);
+    label([1, 0, 0], '|+⟩', muted); label([-1, 0, 0], '|−⟩', muted);
+    label([0, 1, 0], '|+i⟩', muted); label([0, -1, 0], '|−i⟩', muted);
+
+    // kritik doğru: önce ve sonra
+    var crit = tok('--crit'), zeta = tok('--zeta'), q = tok('--q'), i;
+    if (S.showC) {
+      var before = [[0, 0, -1]], after = [toSphere(mobius(st.U, null))];
+      for (i = 0; i < TAUS.length; i++) {
+        var w = critW(Math.tan(TAUS[i]) * 1);
+        before.push(toSphere(w)); after.push(toSphere(mobius(st.U, w)));
+      }
+      before.push([0, 0, -1]); after.push(toSphere(mobius(st.U, null)));
+      poly(before, crit, 1.4, [4, 4], 0.18);
+      poly(after, crit, 2.6, null, 0.35);
+    }
+    // zeta sıfırları
+    if (S.showZ) {
+      for (i = 0; i < ZEROS.length; i++) {
+        for (var sg = -1; sg <= 1; sg += 2) {
+          var w2 = critW(sg * ZEROS[i]);
+          var a0 = toSphere(w2), a1 = toSphere(mobius(st.U, w2));
+          dot(a0, 2.6, null, zeta, 0.15);
+          dot(a1, sg > 0 ? 4 : 3, zeta, null, sg > 0 ? 0.4 : 0.3);
+        }
+      }
+    }
+    // kübit durumu
+    function arrow(v, color, hollow) {
+      var o = P([0, 0, 0]), p = P(v);
+      ctx.strokeStyle = color; ctx.lineWidth = hollow ? 1.4 : 2.6; ctx.setLineDash(hollow ? [4, 4] : []);
+      ctx.globalAlpha = hollow ? 0.7 : 1;
+      ctx.beginPath(); ctx.moveTo(o[0], o[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
+      ctx.setLineDash([]); ctx.globalAlpha = 1;
+      dot(v, hollow ? 5 : 6.5, hollow ? null : color, color, 0.5);
+    }
+    arrow(st.v0, q, true);
+    arrow(st.v1, q, false);
+  }
+
+  /* ---------- düzlem çizimi ---------- */
+  function drawPlane(st) {
+    var W = fit(cp, xp), ctx = xp, RW = 8, sc = W / (2 * RW), X = W / 2, Y = W / 2;
+    ctx.clearRect(0, 0, W, W);
+    ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, W); ctx.clip();
+    function px(w) { return [X + w[0] * sc, Y - w[1] * sc]; }
+    ctx.lineWidth = 1; ctx.strokeStyle = tok('--line');
+    for (var g = -RW; g <= RW; g += 2) {
+      var a = px([g, 0]), b = px([0, g]);
+      ctx.globalAlpha = g === 0 ? 1 : 0.6;
+      ctx.beginPath(); ctx.moveTo(a[0], 0); ctx.lineTo(a[0], W); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, b[1]); ctx.lineTo(W, b[1]); ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = tok('--muted'); ctx.font = '400 ' + Math.max(10, W * 0.028) + 'px ' + MONO;
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillText('Re', W - 22, Y + 4); ctx.fillText('Im', X + 4, 4);
+    ctx.fillText('±' + RW, W - 28, W - 16);
+
+    var crit = tok('--crit'), zeta = tok('--zeta'), q = tok('--q'), i;
+    function path(pts, color, lw, dash) {
+      ctx.strokeStyle = color; ctx.lineWidth = lw; ctx.setLineDash(dash || []);
+      ctx.beginPath();
+      var pen = false;
+      for (i = 0; i < pts.length; i++) {
+        var w = pts[i];
+        if (!w || Math.abs(w[0]) > 400 || Math.abs(w[1]) > 400) { pen = false; continue; }
+        var p = px(w);
+        if (!pen) { ctx.moveTo(p[0], p[1]); pen = true; } else ctx.lineTo(p[0], p[1]);
+      }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (S.showC) {
+      var b = [], a = [];
+      for (i = 0; i < TAUS.length; i++) {
+        var w = critW(Math.tan(TAUS[i]));
+        b.push(w); a.push(mobius(st.U, w));
+      }
+      path(b, crit, 1.3, [4, 4]);
+      path(a, crit, 2.4);
+    }
+    function pt(w, r, fill, stroke) {
+      if (!w) return;
+      var p = px(w);
+      ctx.beginPath(); ctx.arc(p[0], p[1], r, 0, TAU);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.4; ctx.stroke(); }
+    }
+    if (S.showZ) {
+      for (i = 0; i < ZEROS.length; i++) {
+        for (var sg = -1; sg <= 1; sg += 2) {
+          var w3 = critW(sg * ZEROS[i]);
+          pt(w3, 2.4, null, zeta);
+          pt(mobius(st.U, w3), sg > 0 ? 3.6 : 3, zeta, null);
+        }
+      }
+    }
+    pt(st.z0, 5, null, q);
+    pt(st.z1, 6, q, null);
+    ctx.restore();
+  }
+
+  /* ---------- durum ve okumalar ---------- */
+  function compute() {
+    var U = unitary(), th = S.theta * Math.PI / 180, ph = S.phi * Math.PI / 180;
+    var a = [Math.cos(th / 2), 0], b = [Math.sin(th / 2) * Math.cos(ph), Math.sin(th / 2) * Math.sin(ph)];
+    var a1 = cadd(cmul(U.u00, a), cmul(U.u01, b)), b1 = cadd(cmul(U.u10, a), cmul(U.u11, b));
+    function bloch(a_, b_) {
+      var ab = cmul([a_[0], -a_[1]], b_);
+      return [2 * ab[0], 2 * ab[1], a_[0] * a_[0] + a_[1] * a_[1] - b_[0] * b_[0] - b_[1] * b_[1]];
+    }
+    return {
+      U: U, a1: a1, b1: b1,
+      z0: cdiv(b, a), z1: cdiv(b1, a1),
+      v0: bloch(a, b), v1: bloch(a1, b1),
+      p0: a1[0] * a1[0] + a1[1] * a1[1], p1: b1[0] * b1[0] + b1[1] * b1[1]
+    };
+  }
+  function pct(x) { return (x * 100).toFixed(1).replace('.', ',') + '%'; }
+
+  function render() {
+    var st = compute();
+    drawSphere(st); drawPlane(st); drawHist();
+    $('o-theta').textContent = S.theta + '°';
+    $('o-phi').textContent = S.phi + '°';
+    $('o-angle').textContent = S.angle + '°';
+    $('o-lambda').textContent = S.lambda;
+    $('o-bins').textContent = S.bins;
+    var U = st.U;
+    $('mat').innerHTML = ['u00', 'u01', 'u10', 'u11'].map(function (k) { return '<div>' + fmtC(U[k]) + '</div>'; }).join('');
+    $('mob').textContent = 'z′ = (U₁₁z + U₁₀) / (U₀₁z + U₀₀)';
+    $('z0').textContent = fmtC(st.z0);
+    $('z1').textContent = fmtC(st.z1);
+    $('bv').textContent = '(' + st.v1.map(function (x) { return x.toFixed(2).replace('-', '−'); }).join(', ') + ')';
+    var f = ZEROS[0], w = critW(f), ww = mobius(U, w);
+    $('fz').textContent = 't = ' + f.toFixed(4) + ' → ' + fmtC(ww);
+    $('bar0').style.width = (st.p0 * 100) + '%';
+    $('bar1').style.width = (st.p1 * 100) + '%';
+    $('p0').textContent = 'P(0) = ' + pct(st.p0);
+    $('p1').textContent = 'P(1) = ' + pct(st.p1);
+  }
+
+  /* ---------- aralık histogramı ---------- */
+  var SP = [1.1206,0.8234,1.2775,0.6462,1.2763,0.9716,0.7293,1.4765,0.5775,1.0689,1.1971,1.0252,0.5336,1.5702,0.7368,0.9367,0.9717,1.4268,0.5727,0.8800,1.4546,0.7526,1.1205,0.5816,1.5644,0.9282,0.5276,1.2912,1.0955,1.0699,0.7703,0.7752,1.7539,0.3868,1.1250,0.8828,1.1951,1.2111,0.7446,0.6211,1.5552,0.9906,0.7282,1.1688,0.6132,1.6457,0.7983,0.6861,0.9868,1.4419,0.7129,1.3249,0.4406,1.0645,1.5742,0.7603,0.6430,1.2052,0.9528,1.3019,0.8590,0.9992,0.4287,1.8423,0.7098,0.8943,1.0293,0.8207,1.2253,1.4326,0.3901,0.8795,1.1837,1.4180,0.5736,1.1935,0.8822,0.6249,1.7887,0.6786,0.9386,0.6682,1.3963,0.9313,1.1819,0.9286,0.6733,0.9127,1.6350,0.9321,0.4056,1.4630,0.5557,1.3906,1.0957,1.0964,0.4231,0.9809,1.6319,0.7198,1.0337,0.8663,1.0308,0.7262,1.7889,0.5643,0.8617,0.8452,1.2074,1.3169,0.6339,1.3177,0.7483,0.5516,1.6442,1.1810,0.6302,0.7801,1.2248,0.9125,1.1793,1.2792,0.5205,1.0842,0.5906,1.9570,0.4520,0.9855,1.1127,0.7571,1.0161,1.3831,1.0467,0.8613,0.3725,1.4762,1.1440,1.1138,0.6457,1.3380,0.5343,0.9222,1.7912,0.6554,0.7846,0.9690,0.9283,1.4094,0.6986,1.4432,0.6166,0.8291,0.8761,1.6224,1.0005,0.5799,0.9596,1.3713,0.3579,1.6653,0.9499,0.9637,0.7524,0.6439,1.6599,1.0754,0.5904,1.3059,0.6987,0.9414,1.0322,1.6233,0.7287,0.5155,1.1531,0.9962,1.3177,0.9075,0.9550,1.1529,0.6317,0.7019,1.9551,0.5220,1.2761,0.3244,1.3770,0.9372,1.0526,1.2811,0.9902,0.5930,0.8927,1.0652,1.7150,0.5190,0.7784,1.4199,0.5269,1.0142,1.3651,1.2264,0.6770,0.9106,0.5953,1.6238,0.9073,1.0416,0.9705,0.8595,1.1706,0.2911,1.9579,0.9851,0.5234,0.9591,1.0986,0.9074,1.4355,0.6174,1.4796,0.6544,0.5637,1.1793,1.5321,0.9591,0.7026,0.8765,1.1939,0.8269,0.9586,1.7236,0.3944,1.1593,0.6650,0.8680,1.7587,0.6732,0.9230,1.0750,1.0991,0.3925,1.3519,1.3632,1.1057,0.6160,0.5957,1.4390,0.8500,1.3922,0.7127,1.2150,0.8050,0.9003,0.5978,1.9934,0.6939,0.7027,1.1673,0.6849,1.2825,0.8879,1.2047,1.3297,0.4470,0.9734,0.7445,1.4967,1.2036,0.9027,0.4684,1.5512,0.6391,0.7326,1.6332,1.0239,0.9087,0.7430,0.7328,1.2383,1.5120,0.4526,1.3153,0.9976,0.6552,1.0584,0.7865,1.9919,0.3545,0.9878,0.7488,1.2865,0.7715,1.3330,0.9947,0.9622,1.2646,0.2965,0.8624,1.7576,0.9326,0.9765,0.6546,1.1140,1.0481,0.7688,1.2224,1.4455,0.7903,0.4748,1.2509,0.6607,1.6577,1.1461,0.2471,1.5704,0.7403,0.8548,0.8085,1.7003,0.8581,1.0631,0.5129,0.8859,1.4824,0.7475,1.3038,0.9296,0.9561,1.0268,0.5474,1.0089,1.8219,0.7706,0.6117,1.0158,1.2699,0.4598,1.5443,0.7635,1.4925,0.7095,0.7602,0.7199,1.2849,1.4767,0.7107,1.0557,0.6812,1.3307,0.7632,0.6510,1.8792,0.7828,0.7954,1.0501,0.4869,1.3864,1.2808,0.9150,0.7749,1.5750,0.2435,1.0414,0.9703,1.4521,1.3769,0.3885,0.7373,1.3001,0.9208,0.9821,1.2613,1.0009,1.0427,0.7561,1.0417,0.3479,2.2025,0.4823,1.0410,0.9283,0.8967,1.1020,0.7800,1.1709,1.4446,0.8147,0.8701,0.4702,1.3572,1.0015,1.5870,0.4354,0.9764,1.3278,0.8121,0.4248,1.4470,1.6054,0.5280,1.0529,0.7160,0.8892,1.3436,1.0521,0.8269,1.4791,0.5429,1.0160,0.8932,0.6741,1.8786,0.8736,0.7541,0.6947,1.3564,0.8203,0.7956,1.5670,0.7224,1.4301,0.5796,0.6393,1.0042,1.5294,1.0330,0.9504,0.7200,1.2484,0.6994,1.1845,0.5416,1.8850,1.0203,0.2672,1.2544,0.7577,1.0607,1.4937,0.7396,0.9762,1.1586,1.0085,0.5042,0.8986,1.6237,1.1019,0.8776,0.8938,0.4322,1.8364,0.2363,1.4631,1.0931,1.1562,0.7083,1.0170,0.6092,1.0547,1.8460,0.6822,0.5459,1.3605,0.8647,0.8130,1.0803,1.0543,1.4478,0.8856,0.7127,0.7295,0.9967,1.4246,0.9145,1.3730,0.3534,1.2987,1.1143,0.5550,0.7744,1.9925,0.5944,1.2285,0.3549,1.2284,0.8650,1.2769,1.1134,0.7302,1.5044,0.7237,0.5412,1.1730,0.8492,1.7698,0.8086,0.6836,0.8528,1.2277,0.9867,0.6385,1.4384,1.2808,0.6386,1.1763,0.7690,0.3757,1.8069,1.1746,0.6729,1.1142,0.8523,1.1339,0.7028,0.9362,1.2823,1.5891,0.5090,0.7022,0.9475,1.2241,0.7833,1.6568,0.4990,1.0835,1.3869,0.4041,1.0721,0.6117,1.9673,0.7289,0.9314,0.9365,0.6467,1.2468,1.1794,0.5954,1.5812,0.9020,0.9828,0.6500,0.9954,0.7666,1.7078,1.0534,0.7147,0.6357,1.6317,0.4837,0.8284,1.3573,1.1434,1.2212,0.8214,0.6049,0.8453,1.2449,1.2786,0.9929,0.8498,1.2408,0.5780,1.3944,0.4038,0.9744,2.0449,0.5035,0.7830,1.1014,0.6771,1.2679,0.8916,1.4456,0.5357,1.4670,0.8305,0.8683,0.3906,1.5107,1.2883,1.1662,0.8022,0.4855,1.3556,1.0672,0.6235,1.1818,1.4129,1.0328,0.6462,0.9626,0.9029,0.6711,2.0156,0.4857,0.9820,1.0389,1.1883,0.5074,1.1925,0.7139,1.7034,0.9140,1.1431,0.2501,1.0119,1.4415,0.7043,1.3542,1.1204,0.5593,1.4764,0.6676,0.7237,0.8359,1.7694,1.2112,0.3083,1.1925,0.8455,1.0102,1.0143,1.1943,0.7587,1.6962,0.5520,0.7237,1.1272,0.5933,1.4857,1.4556,0.5712,0.8907,0.9478,1.2966,0.7592,0.5033,1.8004,0.9915,0.9265,1.0911,0.3915,0.9590,1.4517,1.0536,1.0612,0.7778,1.2572,0.8514,0.6971,1.1364,0.7014,1.9903,0.6377,0.8172,0.6170,1.4883,0.5247,1.3196,1.1092,0.9765,1.0844,1.0585,0.8142,0.5079,1.0867,1.9298,0.3586,1.4273,0.5365,0.8912,1.3554,0.7597,0.7955,1.4619,1.2861,0.6735,0.8640,0.8045,0.9648,1.1040,1.6291,0.7251,0.4819,1.6141,0.7307,0.7873,0.8492,1.2876,1.3605,1.2516,0.1803,1.3756,0.3354,1.6593,0.8208,1.1116,1.1546,0.9442,0.8579,1.0959,0.7810,0.4668,2.0807,0.8862,0.7569,0.8397,0.9635,1.2432,0.5382,1.4109,0.9523,1.1150,1.4601,0.2809,0.7277,1.2008,1.0367,1.5124,0.8530,0.8763,0.7102,1.4059,0.6927,0.9434,0.7959,2.0043,0.4271,0.9978,1.0398,0.5861,0.9710,1.5508,0.9523,0.8232,1.1397,1.0584,0.8231,0.8151,0.7948,1.3744,1.4194,0.9719,0.5923,0.6509,1.3882,1.0750,0.5303,1.8274,0.3705,1.5647,0.6379,1.0731,0.5475,0.9120,1.8300,0.9733,0.5596,1.1309,1.0113,0.6958,1.4316,0.4464,1.3229,1.5933,0.5824,0.9044,0.7665,0.9229,1.1336,1.3104,1.1449,0.7858,0.6698,1.5968,0.6730,0.4726,1.2281,1.5914,0.9063,1.0084,0.8615,0.4436,1.3903,0.9502,1.3408,0.6366,1.3788,0.9862,0.7717,0.8181,1.1803,0.3943,2.1616,0.7935,0.5115,1.0960,0.9425,1.2033,0.6001,1.2260,1.2609,0.9240,1.2679,0.6144,0.9230,0.4454,1.8185,0.8665,1.3494,0.5599,0.9832,1.0682,1.1097,0.6004,0.9454,1.5772,1.3399,0.4336,0.7606,1.2711,0.5837,1.2440,1.5010,0.6652,0.8304,1.5723,0.4733,1.0079,0.7346,1.0571,1.7334,0.7022,1.1557,0.5753,0.7355,1.5045,0.8212,0.8126,1.4690,1.0294,0.7536,1.3270,0.4036,0.8692,1.1126,1.9054,0.3872,1.1054,0.6772,1.4454,0.5815,0.9238,1.2741,0.8320,1.6971,0.6387,0.8236,0.6517,1.1469,1.0442,1.3205,1.0692,0.7974,0.9455,1.0810,1.0317,0.8625,0.3127,2.1528,0.8580,0.8026,0.9950,0.7905,0.7574,1.4801,0.7790,1.3280,0.6963,1.4158,0.9919,0.2832,1.2868,0.7115,1.4526,1.4871,0.7960,0.2652,1.2952,1.3124,0.5295,1.0574,1.2178,1.2347,0.9746,0.9207,0.8534,0.7226,0.7866,1.8075,0.9400,0.6446,1.4622,0.3682,1.3896,0.7739,0.9051,0.8681,1.8367,0.7323,0.9344,0.6608,0.8367,1.4445,0.5363,1.6748,0.8624,0.6340,1.4085,1.1999,0.1376,1.0440,1.1914,1.5739,0.9157,0.8083,0.8489,0.8520,1.0533,1.2829,0.6315,1.2312,1.3214,1.1282,0.2172,1.5275,0.4253,0.9126,1.8897,0.7816,1.0883,0.3450,1.5341,0.7913,0.9976,0.5890,1.6542,0.8559,1.3948,0.7337,0.5972,0.7855,1.3794,1.0504,1.1626,1.1026,0.6112,1.3000,0.8162,0.9841,0.7371,0.8714,2.1498,0.3993,0.7942,1.0916,0.8172,0.9847,1.0471,1.4282,0.5110,1.4128,0.9793,0.9864,0.6798,0.6786,1.2474,1.4275,1.1100,0.8629,0.8619,0.5055,1.8395,0.3524,0.8889,1.4298,1.2213,0.9054,1.0203,0.6066,1.0618,0.6106,1.6182,1.5023,0.1688,1.1393,1.3749,0.6258];
+  function drawHist() {
+    var W = fit(ch, xh), H = ch.getBoundingClientRect().height, ctx = xh;
+    var L = 38, Rm = 12, T = 12, B = 30, pw = W - L - Rm, ph = H - T - B, smax = 3, ymax = 1.2, i;
+    ctx.clearRect(0, 0, W, H);
+    function X(s) { return L + s / smax * pw; }
+    function Y(d) { return T + ph - Math.min(d, ymax) / ymax * ph; }
+    ctx.strokeStyle = tok('--line'); ctx.lineWidth = 1; ctx.fillStyle = tok('--muted');
+    ctx.font = '400 11px ' + MONO; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    [0, 0.5, 1].forEach(function (d) {
+      ctx.beginPath(); ctx.moveTo(L, Y(d)); ctx.lineTo(L + pw, Y(d)); ctx.stroke();
+      ctx.fillText(String(d).replace('.', ','), L - 6, Y(d));
+    });
+    ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+    [0, 1, 2, 3].forEach(function (s) { ctx.fillText(String(s), X(s), T + ph + 6); });
+    ctx.textAlign = 'right'; ctx.fillText('s (ortalama aralık = 1)', L + pw, T + ph + 17);
+    var nb = S.bins, bw = smax / nb, cnt = [], n = SP.length, mean = 0, vr = 0, small = 0;
+    for (i = 0; i < nb; i++) cnt.push(0);
+    for (i = 0; i < n; i++) { var b = Math.floor(SP[i] / bw); if (b >= 0 && b < nb) cnt[b]++; mean += SP[i]; if (SP[i] < 0.5) small++; }
+    mean /= n;
+    for (i = 0; i < n; i++) vr += (SP[i] - mean) * (SP[i] - mean);
+    vr /= n;
+    ctx.fillStyle = tok('--q'); ctx.globalAlpha = 0.55;
+    for (i = 0; i < nb; i++) {
+      var y = Y(cnt[i] / (n * bw));
+      ctx.fillRect(X(i * bw) + 1, y, Math.max(1, X(bw) - X(0) - 2), T + ph - y);
+    }
+    ctx.globalAlpha = 1;
+    function curve(f, color, dash) {
+      ctx.strokeStyle = color; ctx.lineWidth = 2; ctx.setLineDash(dash || []); ctx.beginPath();
+      for (var k = 0; k <= 150; k++) { var s = smax * k / 150; if (k === 0) ctx.moveTo(X(s), Y(f(s))); else ctx.lineTo(X(s), Y(f(s))); }
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    curve(function (s) { return 32 / (Math.PI * Math.PI) * s * s * Math.exp(-4 * s * s / Math.PI); }, tok('--crit'));
+    curve(function (s) { return Math.exp(-s); }, tok('--muted'), [5, 4]);
+    $('h-var').textContent = vr.toFixed(3).replace('.', ',');
+    $('h-frac').textContent = (small / n).toFixed(3).replace('.', ',');
+  }
+
+  /* ---------- etkileşim ---------- */
+  function bindRange(id, key, parse) {
+    $(id).addEventListener('input', function (e) { S[key] = parse(e.target.value); render(); });
+  }
+  bindRange('theta', 'theta', Number); bindRange('phi', 'phi', Number);
+  bindRange('angle', 'angle', Number); bindRange('lambda', 'lambda', Number); bindRange('bins', 'bins', Number);
+  $('show-c').addEventListener('change', function (e) { S.showC = e.target.checked; render(); });
+  $('show-z').addEventListener('change', function (e) { S.showZ = e.target.checked; render(); });
+  $('axes').addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    S.axis = b.getAttribute('data-axis');
+    Array.prototype.forEach.call($('axes').children, function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    render();
+  });
+
+  var raf = 0, last = 0;
+  function tick(ts) {
+    if (!S.playing) return;
+    var dt = last ? (ts - last) / 1000 : 0; last = ts;
+    S.angle = (S.angle + dt * 45) % 360;
+    $('angle').value = Math.round(S.angle);
+    render();
+    raf = requestAnimationFrame(tick);
+  }
+  $('play').addEventListener('click', function () {
+    S.playing = !S.playing;
+    $('play').textContent = S.playing ? 'Durdur' : 'Oynat';
+    if (S.playing) { last = 0; raf = requestAnimationFrame(tick); } else cancelAnimationFrame(raf);
+  });
+  $('reset').addEventListener('click', function () {
+    S.playing = false; cancelAnimationFrame(raf); $('play').textContent = 'Oynat';
+    S.theta = 70; S.phi = 40; S.angle = 180; S.lambda = 12; S.axis = 'H';
+    $('theta').value = 70; $('phi').value = 40; $('angle').value = 180; $('lambda').value = 12;
+    Array.prototype.forEach.call($('axes').children, function (x) { x.setAttribute('aria-pressed', x.getAttribute('data-axis') === 'H' ? 'true' : 'false'); });
+    render();
+  });
+
+  // küreyi sürükleyerek döndür
+  var drag = null;
+  cs.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY }; try { cs.setPointerCapture(e.pointerId); } catch (_) {} });
+  cs.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    S.yaw += (e.clientX - drag.x) * 0.01;
+    S.pitch = Math.max(-1.4, Math.min(1.4, S.pitch + (e.clientY - drag.y) * 0.01));
+    drag = { x: e.clientX, y: e.clientY }; render();
+  });
+  function endDrag() { drag = null; }
+  cs.addEventListener('pointerup', endDrag); cs.addEventListener('pointercancel', endDrag);
+
+  window.addEventListener('resize', render);
+  if (window.matchMedia) {
+    var mq = window.matchMedia('(prefers-color-scheme: dark)');
+    if (mq.addEventListener) mq.addEventListener('change', render);
+  }
+  new MutationObserver(render).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(render);
+  render();
+})();
+</script>
+</body>
+</html>
